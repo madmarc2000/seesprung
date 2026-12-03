@@ -90,6 +90,7 @@ body {
   text-decoration: none;
   cursor: pointer;
 }
+.chip[aria-pressed="true"] { background: var(--signal); color: #231400; border-color: var(--signal); }
 .chip:focus-visible, .knopf:focus-visible, .panel button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .lcd-rahmen {
   grid-area: lcd;
@@ -171,6 +172,7 @@ canvas {
 <div class="geraet" id="geraet">
   <div class="kopf">
     <div class="titel">SEESPRUNG<small>LCD-Fangspiel</small></div>
+    <button class="chip" id="ki" aria-pressed="false" aria-label="Claude spielen lassen">Claude</button>
     <button class="chip" id="ton" aria-label="Ton an oder aus">Ton an</button>
     <button class="chip" id="pause" aria-label="Pause" hidden>II</button>
   </div>
@@ -185,6 +187,7 @@ canvas {
           <div class="wahl">
             <button class="primaer" data-modus="A">Spiel A<small id="rekA">Rekord 0</small></button>
             <button data-modus="B">Spiel B<small id="rekB">Rekord 0</small></button>
+            <button id="kiA" style="grid-column: 1 / -1">Claude zuschauen<small>spielt Spiel A, Knopf drücken übernimmt</small></button>
           </div>
         </div>
       </div>
@@ -280,7 +283,10 @@ var S = {
   blitz: 0,         // Fang-Anzeige
   ruder: 0,
   bonus: 0,
-  aus: false
+  aus: false,
+  ki: false,        // Claude steuert das Boot
+  kiDabei: false,   // Claude hat in dieser Partie gespielt: zählt nicht zum Rekord
+  kiWarte: 0        // ms bis zum nächsten Knopfdruck von Claude
 };
 var rekord = { A: 0, B: 0 };
 try { rekord.A = parseInt(localStorage.getItem('seesprung-rekord-A') || '0', 10) || 0; } catch (e) {}
@@ -398,9 +404,35 @@ function demoSteuern() {
   }
 }
 
+/* ---------- Claude spielt ---------- */
+// Drückt die Knöpfe wie ein Mensch: ein Schritt alle 110 ms zum Springer, der als Nächstes unten ankommt.
+function kiSteuern(dt) {
+  S.kiWarte -= dt;
+  if (S.kiWarte > 0) return;
+  var ziel = null;
+  for (var i = 0; i < S.springer.length; i++) {
+    var j = S.springer[i];
+    if (!ziel || j.faellig < ziel.faellig) ziel = j;
+  }
+  if (!ziel || ziel.bahn === S.boot) return;
+  var r = ziel.bahn > S.boot ? 1 : -1;
+  boot(r);
+  var el = document.getElementById(r < 0 ? 'links' : 'rechts');
+  el.classList.add('gedrueckt');
+  setTimeout(function () { el.classList.remove('gedrueckt'); }, 90);
+  S.kiWarte = 110;
+}
+function kiSetzen(an) {
+  S.ki = an;
+  if (an && S.laeuft && !S.demo) S.kiDabei = true;
+  S.kiWarte = 0;
+  document.getElementById('ki').setAttribute('aria-pressed', an ? 'true' : 'false');
+}
+
 /* ---------- Ablauf ---------- */
 function starte(modus) {
   tonAn();
+  S.kiDabei = S.ki;
   S.modus = modus; S.demo = false; S.laeuft = true; S.pause = false; S.aus = false;
   S.punkte = 0; S.fehler = 0; S.boot = 1; S.springer = []; S.tick = 0; S.acc = 0;
   S.stopp = 0; S.spritzer = null; S.bonus = 0;
@@ -418,12 +450,12 @@ function vorfuehrung() {
 function ende() {
   S.laeuft = false; S.aus = true;
   var m = S.modus;
-  if (S.punkte > rekord[m]) {
+  if (!S.kiDabei && S.punkte > rekord[m]) {
     rekord[m] = S.punkte;
     try { localStorage.setItem('seesprung-rekord-' + m, String(rekord[m])); } catch (e) {}
   }
   document.getElementById('endPunkte').textContent = S.punkte;
-  document.getElementById('endRekord').textContent = 'Spiel ' + m + ' · Rekord ' + rekord[m];
+  document.getElementById('endRekord').textContent = 'Spiel ' + m + ' · Rekord ' + rekord[m] + (S.kiDabei ? ' · Claude hat gespielt, zählt nicht' : '');
   document.getElementById('pause').hidden = true;
   zeige('overScreen');
 }
@@ -457,6 +489,7 @@ function loop(ts) {
         if (!S.demo && S.fehler >= 3) ende();
       }
     } else {
+      if (S.ki && !S.demo) kiSteuern(dt);
       S.acc += dt;
       var t = takt();
       while (S.acc >= t && S.stopp <= 0 && S.laeuft) { S.acc -= t; schritt(); }
@@ -751,6 +784,7 @@ function draw() {
     var zeigen = !(S.bonus > 0 && Math.floor(S.bonus / 200) % 2 === 1);
     if (zeigen) zahl(12, 10, S.punkte % 1000, 3, false); else ziffernAus();
     beschriftung('PUNKTE', 12, 44, true);
+    if (S.ki) beschriftung('CLAUDE SPIELT', 70, 44, true);
   }
 
   // Spielart
@@ -776,6 +810,7 @@ function knopf(id, richtung) {
     e.preventDefault();
     tonAn();
     el.classList.add('gedrueckt');
+    if (S.ki && !S.demo) kiSetzen(false);   // eigener Knopfdruck übernimmt
     boot(richtung);
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) {
@@ -787,11 +822,12 @@ knopf('rechts', 1);
 cv.addEventListener('pointerdown', function (e) {
   if (S.demo) return;
   var r = cv.getBoundingClientRect();
+  if (S.ki) kiSetzen(false);
   boot(e.clientX - r.left < r.width / 2 ? -1 : 1);
 });
 window.addEventListener('keydown', function (e) {
-  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { boot(-1); e.preventDefault(); }
-  else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { boot(1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { if (S.ki && !S.demo) kiSetzen(false); boot(-1); e.preventDefault(); }
+  else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { if (S.ki && !S.demo) kiSetzen(false); boot(1); e.preventDefault(); }
   else if (e.key === ' ' || e.key === 'p' || e.key === 'P') { if (!S.demo && S.laeuft) { pausieren(!S.pause); e.preventDefault(); } }
 });
 Array.prototype.forEach.call(document.querySelectorAll('[data-modus]'), function (b) {
@@ -802,6 +838,8 @@ document.getElementById('menue').addEventListener('click', vorfuehrung);
 document.getElementById('weiter').addEventListener('click', function () { pausieren(false); });
 document.getElementById('aufgeben').addEventListener('click', function () { S.pause = false; ende(); });
 document.getElementById('pause').addEventListener('click', function () { pausieren(true); });
+document.getElementById('ki').addEventListener('click', function () { kiSetzen(!S.ki); });
+document.getElementById('kiA').addEventListener('click', function () { kiSetzen(true); starte('A'); });
 document.getElementById('ton').addEventListener('click', function () {
   tonEin = !tonEin;
   try { localStorage.setItem('seesprung-ton', tonEin ? 'an' : 'aus'); } catch (e) {}
