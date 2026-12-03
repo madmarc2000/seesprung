@@ -11,6 +11,7 @@ Aus dem Wasserflugzeug springen Fallschirmspringer. Du ruderst das Boot nach lin
 - **Online spielen:** https://madmarc2000.github.io/seesprung/ (am iPad und Handy der einfachste Weg).
 - **Herunterladen:** [`seesprung.html`](https://github.com/madmarc2000/seesprung/releases/latest/download/seesprung.html) speichern und am Rechner per Doppelklick im Browser öffnen.
 - **Steuerung:** Knöpfe LINKS/RECHTS, Tippen auf die linke/rechte Hälfte des Bildschirms oder Pfeiltasten (A/D). Leertaste oder P pausiert.
+- **Claude zuschauen:** Im Menü startet der Knopf ein Spiel, in dem das Boot von selbst rudert. Ein Knopfdruck übernimmt, der Knopf „Claude“ oben schaltet es ein und aus. Solche Partien zählen nicht zum Rekord. Die Steuerung steckt in der Datei, ein Claude-Konto braucht es nicht.
 - **Spiel A** ist ruhiger, **Spiel B** schneller und mit mehr Springern gleichzeitig.
 - Drei Fehler, dann ist das Spiel vorbei. Bei 200 und 500 Punkten werden die Fehler gelöscht.
 - Der Rekord bleibt im Browser gespeichert (localStorage), der Ton ist ein kleiner Piepser über Web Audio.
