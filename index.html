@@ -804,26 +804,30 @@ function flugzeug(prop) {
   ctx.closePath(); ctx.fill();
 }
 
-// Alle 17 s zieht eine Flosse 7 s lang in LCD-Schritten quer über den See, abwechselnd nach links und rechts.
-function haiFlosse(t) {
-  var PERIODE = 17000, DAUER = 7000, SCHRITT = 350;
-  var runde = Math.floor((t + 9000) / PERIODE);
-  var inRunde = (t + 9000) % PERIODE;
-  if (inRunde > DAUER) return;
-  var n = Math.floor(inRunde / SCHRITT), max = Math.floor(DAUER / SCHRITT);
-  var nachRechts = runde % 2 === 0;
-  var x = nachRechts ? 40 + n * 13 : 40 + (max - n) * 13;
-  var y = runde % 3 === 1 ? 281 : 272;
-  farbe(INK);
-  ctx.beginPath();
-  var r = nachRechts ? 1 : -1;               // Spitze nach hinten gebogen
+// Flosse als LCD-Segmente: 11 feste Stellen je Wellenreihe, obere Reihe schwimmt nach rechts,
+// untere nach links. Alle 17 s zieht sie in 600-ms-Schritten einmal quer über den See.
+var FLOSSE_X = [], FLOSSE_REIHE = [{ y: 272, r: 1 }, { y: 281, r: -1 }];
+for (var fk = 0; fk < 11; fk++) FLOSSE_X.push(44 + fk * 26);
+function flosseFigur(x, y, r, c, welle) {
+  farbe(c);
+  ctx.beginPath();                          // Spitze nach hinten gebogen
   ctx.moveTo(x + 6 * r, y); ctx.quadraticCurveTo(x + 4 * r, y - 7, x - 3 * r, y - 11); ctx.quadraticCurveTo(x - 2 * r, y - 4, x - 6 * r, y);
   ctx.closePath(); ctx.fill();
+  if (!welle) return;
   ctx.lineWidth = 1.4; ctx.lineCap = 'round';
   ctx.beginPath();                          // Bugwelle an der Flosse
   ctx.moveTo(x + 7 * r, y); ctx.lineTo(x + 11 * r, y - 2);
   ctx.moveTo(x - 8 * r, y + 1); ctx.lineTo(x - 13 * r, y + 1);
   ctx.stroke();
+}
+function haiFlosse(t) {
+  var PERIODE = 17000, SCHRITT = 600;
+  var runde = Math.floor((t + 9000) / PERIODE);
+  var n = Math.floor(((t + 9000) % PERIODE) / SCHRITT);
+  if (n >= FLOSSE_X.length) return;
+  var reihe = FLOSSE_REIHE[runde % 2];
+  var x = reihe.r > 0 ? FLOSSE_X[n] : FLOSSE_X[FLOSSE_X.length - 1 - n];
+  flosseFigur(x, reihe.y, reihe.r, INK, true);
 }
 
 function kulisse() {
@@ -884,6 +888,7 @@ function draw() {
   }
   haengender(BAUM_PUNKT.x, BAUM_PUNKT.y, GHOST, 0, false, 0);
   haengender(BAUM_PUNKT.x, BAUM_PUNKT.y, GHOST, 1, false, 1);
+  for (b = 0; b < 2; b++) for (i = 0; i < FLOSSE_X.length; i++) flosseFigur(FLOSSE_X[i], FLOSSE_REIHE[b].y, FLOSSE_REIHE[b].r, GHOST, false);
 
   flugzeug(S.tick % 2);
 
