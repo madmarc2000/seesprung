@@ -561,9 +561,45 @@ function zahl(x, y, n, stellen, fuehrendeNull) {
   }
 }
 
-function springerFigur(x, y, c, bein) {
+// stufe 0 = Freifall direkt nach dem Absprung (kein Schirm), 1 = Schirm geht auf, 2 = offen
+function springerFigur(x, y, c, bein, stufe) {
   farbe(c);
   ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (stufe === 0) {
+    // Freifall: bäuchlings, Arme und Beine gespreizt, Packsack am Rücken
+    var fy = y - 12;
+    ctx.beginPath(); ctx.arc(x, fy - 7, 2.7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x, fy - 4.5); ctx.lineTo(x, fy + 3);
+    ctx.moveTo(x, fy - 3); ctx.lineTo(x - 6, fy - 7 - bein);
+    ctx.moveTo(x, fy - 3); ctx.lineTo(x + 6, fy - 7 + bein);
+    ctx.moveTo(x, fy + 3); ctx.lineTo(x - 5, fy + 8 + bein);
+    ctx.moveTo(x, fy + 3); ctx.lineTo(x + 5, fy + 8 - bein);
+    ctx.stroke();
+    ctx.fillRect(x + 1, fy - 3, 3, 5);
+    return;
+  }
+  if (stufe === 1) {
+    // Schirm geht auf: schmale, gestreckte Kappe, Leinen eng zusammen
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y - 15);
+    ctx.quadraticCurveTo(x - 6, y - 27, x, y - 28);
+    ctx.quadraticCurveTo(x + 6, y - 27, x + 5, y - 15);
+    ctx.quadraticCurveTo(x, y - 18, x - 5, y - 15);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - 4.5, y - 15); ctx.lineTo(x - 2, y - 4);
+    ctx.moveTo(x + 4.5, y - 15); ctx.lineTo(x + 2, y - 4);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y - 3.5, 2.7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x, y - 1); ctx.lineTo(x, y + 6);
+    ctx.moveTo(x - 3, y - 4); ctx.lineTo(x, y + 1); ctx.lineTo(x + 3, y - 4);
+    ctx.moveTo(x, y + 6); ctx.lineTo(x - 4 + bein, y + 10);
+    ctx.moveTo(x, y + 6); ctx.lineTo(x + 4 + bein, y + 10);
+    ctx.stroke();
+    return;
+  }
   // Schirm
   ctx.beginPath();
   ctx.ellipse(x, y - 19, 13, 9, 0, Math.PI, 0);
@@ -663,52 +699,151 @@ function bootFigur(x, c, ruder, gast) {
 
 function spritzerFigur(x, c, phase) {
   farbe(c);
-  ctx.lineWidth = 1.8; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(x, 258, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // Springer im Wasser: Kopf, Arme rudern hoch
+  var sx = x - 9;
+  ctx.beginPath(); ctx.arc(sx, 257, 3, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(x - 4, 254); ctx.lineTo(x - 7, phase ? 247 : 249);
-  ctx.moveTo(x + 4, 254); ctx.lineTo(x + 7, phase ? 249 : 247);
-  ctx.moveTo(x - 10, 262); ctx.lineTo(x - 15, 256);
-  ctx.moveTo(x + 10, 262); ctx.lineTo(x + 15, 256);
-  ctx.moveTo(x - 7, 263); ctx.lineTo(x - 9, 251);
-  ctx.moveTo(x + 7, 263); ctx.lineTo(x + 9, 251);
+  ctx.moveTo(sx - 3, 255); ctx.lineTo(sx - 7, phase ? 246 : 249);
+  ctx.moveTo(sx + 3, 255); ctx.lineTo(sx + 6, phase ? 249 : 246);
+  ctx.moveTo(sx - 9, 262); ctx.lineTo(sx - 14, 256);
+  ctx.moveTo(sx - 6, 263); ctx.lineTo(sx - 8, 252);
   ctx.stroke();
+  // Hai taucht rechts auf und schnappt (phase: Maul offen / zu)
+  var h = x + 2;
+  ctx.beginPath();                         // Rückenflosse
+  ctx.moveTo(h + 13, 251); ctx.lineTo(h + 19, 239); ctx.quadraticCurveTo(h + 20, 246, h + 24, 252);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();                         // Schwanzflosse
+  ctx.moveTo(h + 27, 256.5); ctx.lineTo(h + 37, 248.5); ctx.lineTo(h + 34, 258); ctx.lineTo(h + 37, 265); ctx.lineTo(h + 27, 260.5);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();                         // Kopf und Körper
+  ctx.moveTo(h + 30, 256.5);
+  ctx.quadraticCurveTo(h + 20, 249, h + 9, 250);
+  if (phase) {                             // Maul weit offen
+    ctx.lineTo(h + 1, 246.5);
+    ctx.lineTo(h + 11, 255.5);
+    ctx.lineTo(h + 2, 264.5);
+  } else {                                 // Maul zu
+    ctx.quadraticCurveTo(h + 2, 251, h + 1, 255);
+    ctx.lineTo(h + 8, 257);
+    ctx.lineTo(h + 3, 259);
+  }
+  ctx.quadraticCurveTo(h + 16, 264, h + 30, 260);
+  ctx.closePath(); ctx.fill();
+  if (c !== INK) return;                   // Geistersegment: nur Umriss
+  farbe('#c3c8ad');                        // Auge ausgespart
+  ctx.beginPath(); ctx.arc(h + 13, 252.5, 1.1, 0, Math.PI * 2); ctx.fill();
+  farbe(c);
+  ctx.beginPath(); ctx.moveTo(h + 18, 256); ctx.lineTo(h + 18, 259); ctx.moveTo(h + 21, 256); ctx.lineTo(h + 21, 259); ctx.stroke();
 }
 
 function flugzeug(prop) {
+  var LUFT = '#c3c8ad';
   farbe(INK);
-  ctx.lineWidth = 2; ctx.lineCap = 'round';
-  // Rumpf
-  ctx.beginPath(); ctx.ellipse(352, 34, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
-  // Leitwerk
-  ctx.beginPath(); ctx.moveTo(372, 32); ctx.lineTo(384, 20); ctx.lineTo(386, 33); ctx.closePath(); ctx.fill();
-  // Flügel
-  ctx.fillRect(334, 26, 34, 3);
-  // Schwimmer
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // Rumpf: runde Motorhaube vorne links, hohe Kabine, schlankes Heck
   ctx.beginPath();
-  ctx.moveTo(342, 40); ctx.lineTo(340, 47); ctx.moveTo(362, 40); ctx.lineTo(364, 47);
-  ctx.moveTo(332, 48); ctx.lineTo(372, 48);
-  ctx.stroke();
-  // Propeller
+  ctx.moveTo(329, 35);
+  ctx.quadraticCurveTo(329, 29, 335, 28.5);
+  ctx.lineTo(340, 28.5);
+  ctx.lineTo(344, 24.5);
+  ctx.lineTo(362, 24.5);
+  ctx.quadraticCurveTo(370, 27, 386, 30);
+  ctx.lineTo(386, 33);
+  ctx.quadraticCurveTo(366, 38, 352, 40.5);
+  ctx.lineTo(336, 40.5);
+  ctx.quadraticCurveTo(329, 40, 329, 35);
+  ctx.closePath(); ctx.fill();
+  // Seitenleitwerk + Höhenruder
   ctx.beginPath();
-  if (prop) { ctx.moveTo(325, 26); ctx.lineTo(325, 42); } else { ctx.moveTo(321, 34); ctx.lineTo(329, 34); }
+  ctx.moveTo(374, 29); ctx.lineTo(380, 15); ctx.lineTo(386, 15); ctx.lineTo(388, 31);
+  ctx.closePath(); ctx.fill();
+  ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(375, 32); ctx.lineTo(394, 31); ctx.stroke();
+  // Hochdecker-Flügel auf der Kabine mit Strebe
+  ctx.beginPath();
+  ctx.moveTo(338, 22.5); ctx.quadraticCurveTo(352, 19.5, 370, 21.5);
+  ctx.lineTo(370, 24.5); ctx.lineTo(338, 24.5); ctx.closePath(); ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(364, 24.5); ctx.lineTo(356, 38); ctx.stroke();
+  // Fenster: schräge Frontscheibe + Seitenfenster
+  farbe(LUFT);
+  ctx.beginPath(); ctx.moveTo(342, 29); ctx.lineTo(345, 26); ctx.lineTo(347, 26); ctx.lineTo(347, 29); ctx.closePath(); ctx.fill();
+  ctx.fillRect(360, 26.5, 4, 3);
+  // offene Tür, aus der die Springer kommen
+  ctx.fillRect(350, 26.5, 6, 9);
+  farbe(INK);
+  // Motorhaube: Lufteinlass + Auspuff
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(331, 36.5); ctx.lineTo(336, 36.5); ctx.stroke();
+  // Spinner + Propeller (dreht: Blatt senkrecht / Blatt schräg)
+  ctx.beginPath(); ctx.ellipse(327.5, 34.5, 2.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  if (prop) { ctx.moveTo(325.5, 25); ctx.lineTo(325.5, 44); }
+  else { ctx.moveTo(322, 28); ctx.lineTo(329, 41); }
   ctx.stroke();
-  // offene Tür
-  farbe('#c3c8ad'); ctx.fillRect(344, 31, 6, 5);
+  // Schwimmer-Streben (V-Form)
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(338, 40); ctx.lineTo(336, 47);
+  ctx.moveTo(342, 40); ctx.lineTo(344, 47);
+  ctx.moveTo(356, 40); ctx.lineTo(358, 47);
+  ctx.moveTo(360, 39.5); ctx.lineTo(364, 47);
+  ctx.stroke();
+  // Schwimmer: aufgebogene Spitze vorne, Stufe hinten
+  ctx.beginPath();
+  ctx.moveTo(328, 46);
+  ctx.quadraticCurveTo(330, 51, 337, 51.5);
+  ctx.lineTo(358, 51.5);
+  ctx.lineTo(361, 50);
+  ctx.lineTo(373, 49.5);
+  ctx.lineTo(374, 47.5);
+  ctx.lineTo(333, 46.5);
+  ctx.closePath(); ctx.fill();
+}
+
+// Alle 17 s zieht eine Flosse 7 s lang in LCD-Schritten quer über den See, abwechselnd nach links und rechts.
+function haiFlosse(t) {
+  var PERIODE = 17000, DAUER = 7000, SCHRITT = 350;
+  var runde = Math.floor((t + 9000) / PERIODE);
+  var inRunde = (t + 9000) % PERIODE;
+  if (inRunde > DAUER) return;
+  var n = Math.floor(inRunde / SCHRITT), max = Math.floor(DAUER / SCHRITT);
+  var nachRechts = runde % 2 === 0;
+  var x = nachRechts ? 40 + n * 13 : 40 + (max - n) * 13;
+  var y = runde % 3 === 1 ? 281 : 272;
+  farbe(INK);
+  ctx.beginPath();
+  var r = nachRechts ? 1 : -1;               // Spitze nach hinten gebogen
+  ctx.moveTo(x + 6 * r, y); ctx.quadraticCurveTo(x + 4 * r, y - 7, x - 3 * r, y - 11); ctx.quadraticCurveTo(x - 2 * r, y - 4, x - 6 * r, y);
+  ctx.closePath(); ctx.fill();
+  ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+  ctx.beginPath();                          // Bugwelle an der Flosse
+  ctx.moveTo(x + 7 * r, y); ctx.lineTo(x + 11 * r, y - 2);
+  ctx.moveTo(x - 8 * r, y + 1); ctx.lineTo(x - 13 * r, y + 1);
+  ctx.stroke();
 }
 
 function kulisse() {
   farbe(PRINT);
   ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-  // Föhre am Ufer rechts
-  ctx.fillRect(363, 150, 5, 98);
-  ctx.beginPath(); ctx.moveTo(365, 92); ctx.lineTo(385, 130); ctx.lineTo(345, 130); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(365, 112); ctx.lineTo(392, 158); ctx.lineTo(338, 158); ctx.closePath(); ctx.fill();
+  var HOLZ = '#7b5a3c', NADEL = '#4d7a3a', NADEL_HELL = '#5f8c48';
   // Ufer
   ctx.beginPath(); ctx.moveTo(328, 252); ctx.quadraticCurveTo(350, 244, 400, 246); ctx.lineTo(400, 300); ctx.lineTo(332, 300); ctx.closePath(); ctx.fill();
-  // Steg links
+  // Föhre am Ufer rechts: brauner Stamm, grüne Krone
+  farbe(HOLZ);
+  ctx.fillRect(363, 140, 5, 108);
+  farbe(NADEL);
+  ctx.beginPath(); ctx.moveTo(365, 112); ctx.lineTo(392, 158); ctx.lineTo(338, 158); ctx.closePath(); ctx.fill();
+  farbe(NADEL_HELL);
+  ctx.beginPath(); ctx.moveTo(365, 92); ctx.lineTo(385, 130); ctx.lineTo(345, 130); ctx.closePath(); ctx.fill();
+  // Steg links, gleiches Holz
+  farbe(HOLZ);
   ctx.fillRect(0, 244, 58, 4);
   ctx.fillRect(10, 248, 3, 18); ctx.fillRect(44, 248, 3, 18);
+  farbe(PRINT);
   // Wellen
   ctx.beginPath();
   for (var row = 0; row < 3; row++) {
@@ -743,7 +878,7 @@ function draw() {
   // Geistersegmente: jede mögliche Position schwach
   var b, i;
   for (b = 0; b < 3; b++) {
-    for (i = 0; i < BAHN[b].length; i++) springerFigur(BAHN[b][i].x, BAHN[b][i].y, GHOST, 0);
+    for (i = 0; i < BAHN[b].length; i++) springerFigur(BAHN[b][i].x, BAHN[b][i].y, GHOST, 0, Math.min(i, 2));
     bootFigur(BOOT_X[b], GHOST, 0, true);
     spritzerFigur(BOOT_X[b], GHOST, 0);
   }
@@ -761,8 +896,11 @@ function draw() {
       var kick = S.pause ? 0 : Math.floor(performance.now() / 160) % 2;
       haengender(p.x, p.y, INK, S.tick % 2, los, kick);
     }
-    else springerFigur(p.x, p.y, INK, (S.tick + i) % 2 ? 1.5 : -1.5);
+    else springerFigur(p.x, p.y, INK, (S.tick + i) % 2 ? 1.5 : -1.5, Math.min(j.idx, 2));
   }
+
+  // Haifischflosse kreist ab und zu durchs Wasser (nicht, solange der Hai schnappt)
+  if (S.spritzer === null) haiFlosse(performance.now());
 
   // Boot
   bootFigur(BOOT_X[S.boot], INK, S.ruder, S.blitz > 0);
