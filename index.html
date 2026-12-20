@@ -58,12 +58,32 @@ body {
 }
 @media (orientation: landscape) and (min-aspect-ratio: 5/4) {
   .geraet {
-    /* Querformat: beide Knöpfe nebeneinander links vom LCD — auch hier mit einer Hand spielbar */
-    grid-template-columns: auto auto minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "kopf kopf kopf" "links rechts lcd";
+    /* Querformat: statt Knöpfen ein Zieh-Streifen unter dem LCD wie bei Kapselball — Markus 2026-12-20 */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "kopf" "lcd" "zone";
     align-items: center;
   }
+  .geraet .knopf-feld { display: none; }
+  .geraet .lcd-rahmen { width: min(100%, calc((100dvh - 230px) * 4 / 3 + 28px)); }
+  .geraet .zone { display: grid; width: min(100%, calc((100dvh - 230px) * 4 / 3 + 28px)); }
+}
+.zone {
+  display: none;
+  grid-area: zone;
+  justify-self: center;
+  width: 100%;
+  height: 84px;
+  box-sizing: border-box;
+  place-items: center;
+  background: rgba(242,247,245,.04);
+  border-top: 1px dashed rgba(242,247,245,.18);
+  border-radius: 0 0 14px 14px;
+  color: var(--muted);
+  font: 500 13px/1 var(--mono);
+  letter-spacing: .04em;
+  touch-action: none;
+  cursor: pointer;
 }
 .kopf {
   grid-area: kopf;
@@ -216,6 +236,7 @@ canvas {
 
   <div class="knopf-feld l"><button class="knopf" id="links" aria-label="Boot nach links">◀</button><span>LINKS</span></div>
   <div class="knopf-feld r"><button class="knopf" id="rechts" aria-label="Boot nach rechts">▶</button><span>RECHTS</span></div>
+  <div class="zone" id="zone" aria-label="Boot verschieben: hier mit dem Finger ziehen">‹  hier ziehen  ›</div>
 </div>
 
 <script>
@@ -962,6 +983,32 @@ function knopf(id, richtung) {
 }
 knopf('links', -1);
 knopf('rechts', 1);
+/* Zieh-Streifen (Querformat): Fingerposition unter dem LCD = Bahn des Boots, wie Kapselball */
+var zone = document.getElementById('zone');
+function zoneZiel(e) {
+  if (S.demo) return;
+  var r = cv.getBoundingClientRect();
+  var x = (e.clientX - r.left) / r.width * W;   // in Spielkoordinaten 0..400
+  var bahn = x < (BOOT_X[0] + BOOT_X[1]) / 2 ? 0 : x < (BOOT_X[1] + BOOT_X[2]) / 2 ? 1 : 2;
+  for (var n = 0; n < 2 && bahn !== S.boot; n++) {
+    var vorher = S.boot;
+    boot(bahn > S.boot ? 1 : -1);
+    if (S.boot === vorher) break;   // Spiel steht (Pause, Stopp)
+  }
+}
+zone.addEventListener('pointerdown', function (e) {
+  e.preventDefault();
+  tonAn();
+  if (S.ki && !S.demo) kiSetzen(false);   // eigenes Ziehen übernimmt
+  try { zone.setPointerCapture(e.pointerId); } catch (err) {}
+  zoneZiel(e);
+});
+zone.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') zoneZiel(e); });
+function zoneText() {
+  var t = (S.ki || S.demo) ? 'Claude spielt · du schaust zu' : '‹  hier ziehen  ›';
+  if (zone.textContent !== t) zone.textContent = t;
+}
+setInterval(zoneText, 250);
 cv.addEventListener('pointerdown', function (e) {
   if (S.demo) return;
   var r = cv.getBoundingClientRect();
